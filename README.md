@@ -15,7 +15,7 @@ A CFO-level financial performance report that compares **actuals with budget and
 |---|---|
 | **Project Name** | Finance KPI Dashboard |
 | **Tools / Technologies** | Power BI Desktop, Power BI Service, DAX, Power Query (M), Financial Data Modelling, CSV / Excel, Git |
-| **Role** | Power BI Developer |
+| **Role** | BI Architect · Semantic Modelling & Power BI Development |
 | **Domain** | Finance / FP&A |
 | **Data** | 16 GL accounts · 3 business units · monthly Actuals & Budget (1,680 rows each) · working-capital balances · Jan 2024 – Nov 2026 |
 
@@ -151,3 +151,6 @@ finance-kpi-dashboard/
 3. Create the measures from `dax/measures.dax`, then sort `PLLayout[Line]` by `PLLayout[LineOrder]`.
 
 > **Note:** The dataset is synthetic and was generated for portfolio purposes. It contains no real company financials.
+
+---
+<sub>Part of the <a href="https://github.com/NeerajRawatDataAnalyst">Neeraj Rawat — Data & AI Architecture portfolio</a> (BI & Semantic Modelling track).</sub>
