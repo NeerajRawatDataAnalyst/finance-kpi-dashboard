@@ -1,0 +1,17 @@
+AccountKey,AccountName,AccountClass,AccountGroup,Sign,PLOrder
+4000,Product Revenue,Revenue,Revenue,1,1
+4100,Service Revenue,Revenue,Revenue,1,2
+4200,Subscription Revenue,Revenue,Revenue,1,3
+5000,Materials,Cost of Goods Sold,COGS,-1,4
+5100,Direct Labour,Cost of Goods Sold,COGS,-1,5
+5200,Freight & Logistics,Cost of Goods Sold,COGS,-1,6
+6000,Salaries & Wages,Operating Expenses,Personnel,-1,7
+6100,Employee Benefits,Operating Expenses,Personnel,-1,8
+6200,Rent & Utilities,Operating Expenses,Facilities,-1,9
+6300,Marketing & Advertising,Operating Expenses,Marketing,-1,10
+6400,Software & IT,Operating Expenses,Technology,-1,11
+6500,Travel & Entertainment,Operating Expenses,General & Admin,-1,12
+6600,Professional Fees,Operating Expenses,General & Admin,-1,13
+7000,Depreciation,Depreciation & Amortisation,D&A,-1,14
+8000,Interest Expense,Finance Costs,Finance Costs,-1,15
+9000,Income Tax,Tax,Tax,-1,16

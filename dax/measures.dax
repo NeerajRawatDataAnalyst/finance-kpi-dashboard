@@ -1,0 +1,145 @@
+// =====================================================================
+// Finance KPI Dashboard — DAX measure library
+// Model: FactActuals, FactBudget, FactWorkingCapital, DimDate,
+//        DimAccount (with Sign: +1 revenue / -1 cost), DimBusinessUnit,
+//        PLLayout (disconnected)
+// =====================================================================
+
+// ---------- Date table (calculated table, mark as Date Table) ----------
+DimDate =
+VAR _cal = CALENDAR ( DATE ( 2024, 1, 1 ), DATE ( 2026, 12, 31 ) )
+RETURN
+    ADDCOLUMNS (
+        _cal,
+        "Year", YEAR ( [Date] ),
+        "Fiscal Quarter", "Q" & QUARTER ( [Date] ),
+        "Month No", MONTH ( [Date] ),
+        "Month", FORMAT ( [Date], "MMM" ),
+        "Month Start", DATE ( YEAR ( [Date] ), MONTH ( [Date] ), 1 )
+    )
+
+// ---------- Base (unsigned & signed) ----------
+Actual = SUM ( FactActuals[AmountINR] )
+Budget = SUM ( FactBudget[AmountINR] )
+
+Signed Actual = SUMX ( FactActuals, FactActuals[AmountINR] * RELATED ( DimAccount[Sign] ) )
+Signed Budget = SUMX ( FactBudget, FactBudget[AmountINR] * RELATED ( DimAccount[Sign] ) )
+
+// ---------- P&L lines (Actual) ----------
+Revenue = CALCULATE ( [Actual], DimAccount[AccountClass] = "Revenue" )
+COGS = CALCULATE ( [Actual], DimAccount[AccountClass] = "Cost of Goods Sold" )
+Gross Profit = [Revenue] - [COGS]
+Gross Margin % = DIVIDE ( [Gross Profit], [Revenue] )
+Opex = CALCULATE ( [Actual], DimAccount[AccountClass] = "Operating Expenses" )
+EBITDA = [Gross Profit] - [Opex]
+EBITDA Margin % = DIVIDE ( [EBITDA], [Revenue] )
+D&A = CALCULATE ( [Actual], DimAccount[AccountClass] = "Depreciation & Amortisation" )
+EBIT = [EBITDA] - [D&A]
+Finance Costs = CALCULATE ( [Actual], DimAccount[AccountClass] = "Finance Costs" )
+Tax = CALCULATE ( [Actual], DimAccount[AccountClass] = "Tax" )
+Net Profit = CALCULATE ( [Signed Actual], REMOVEFILTERS ( DimAccount ) )
+Net Margin % = DIVIDE ( [Net Profit], [Revenue] )
+
+// ---------- P&L lines (Budget) ----------
+Revenue Budget = CALCULATE ( [Budget], DimAccount[AccountClass] = "Revenue" )
+COGS Budget = CALCULATE ( [Budget], DimAccount[AccountClass] = "Cost of Goods Sold" )
+Gross Profit Budget = [Revenue Budget] - [COGS Budget]
+Opex Budget = CALCULATE ( [Budget], DimAccount[AccountClass] = "Operating Expenses" )
+EBITDA Budget = [Gross Profit Budget] - [Opex Budget]
+Net Profit Budget = CALCULATE ( [Signed Budget], REMOVEFILTERS ( DimAccount ) )
+
+// ---------- Variance (positive = favourable for every line) ----------
+Variance (Fav/Adv) = [Signed Actual] - [Signed Budget]
+Variance % = DIVIDE ( [Variance (Fav/Adv)], ABS ( [Signed Budget] ) )
+Revenue vs Budget % = DIVIDE ( [Revenue] - [Revenue Budget], [Revenue Budget] )
+Net Profit vs Budget % = DIVIDE ( [Net Profit] - [Net Profit Budget], ABS ( [Net Profit Budget] ) )
+Opex Variance (Under Budget +) = [Opex Budget] - [Opex]
+
+Variance Colour = IF ( [Variance (Fav/Adv)] >= 0, "#1AAB40", "#D64550" )
+
+// ---------- Time intelligence ----------
+Revenue YTD = TOTALYTD ( [Revenue], DimDate[Date] )
+Revenue PY = CALCULATE ( [Revenue], SAMEPERIODLASTYEAR ( DimDate[Date] ) )
+Revenue YoY % = DIVIDE ( [Revenue] - [Revenue PY], [Revenue PY] )
+EBITDA PY = CALCULATE ( [EBITDA], SAMEPERIODLASTYEAR ( DimDate[Date] ) )
+EBITDA Margin PY = CALCULATE ( [EBITDA Margin %], SAMEPERIODLASTYEAR ( DimDate[Date] ) )
+Net Profit YTD = TOTALYTD ( [Net Profit], DimDate[Date] )
+
+// ---------- Custom P&L matrix (rows from disconnected PLLayout table) ----------
+PL Amount =
+SWITCH (
+    SELECTEDVALUE ( PLLayout[Line] ),
+    "Revenue", [Revenue],
+    "Cost of Goods Sold", - [COGS],
+    "Gross Profit", [Gross Profit],
+    "Operating Expenses", - [Opex],
+    "EBITDA", [EBITDA],
+    "Depreciation & Amortisation", - [D&A],
+    "EBIT", [EBIT],
+    "Finance Costs", - [Finance Costs],
+    "Tax", - [Tax],
+    "Net Profit", [Net Profit]
+)
+
+PL Budget =
+SWITCH (
+    SELECTEDVALUE ( PLLayout[Line] ),
+    "Revenue", [Revenue Budget],
+    "Cost of Goods Sold", - [COGS Budget],
+    "Gross Profit", [Gross Profit Budget],
+    "Operating Expenses", - [Opex Budget],
+    "EBITDA", [EBITDA Budget],
+    "Depreciation & Amortisation", - CALCULATE ( [Budget], DimAccount[AccountClass] = "Depreciation & Amortisation" ),
+    "EBIT", [EBITDA Budget] - CALCULATE ( [Budget], DimAccount[AccountClass] = "Depreciation & Amortisation" ),
+    "Finance Costs", - CALCULATE ( [Budget], DimAccount[AccountClass] = "Finance Costs" ),
+    "Tax", - CALCULATE ( [Budget], DimAccount[AccountClass] = "Tax" ),
+    "Net Profit", [Net Profit Budget]
+)
+
+PL Variance = [PL Amount] - [PL Budget]           // signed lines → positive = favourable
+PL Variance % = DIVIDE ( [PL Variance], ABS ( [PL Budget] ) )
+PL Row Is Subtotal = IF ( SELECTEDVALUE ( PLLayout[IsSubtotal] ), 1, 0 )   // use for bold formatting
+
+// ---------- Cash & working capital (semi-additive) ----------
+Closing Cash = LASTNONBLANKVALUE ( DimDate[Month Start], SUM ( FactWorkingCapital[ClosingCashINR] ) )
+Operating Cash Flow = SUM ( FactWorkingCapital[OperatingCashFlowINR] )
+Free Cash Flow = [Operating Cash Flow] + SUM ( FactWorkingCapital[InvestingCashFlowINR] )
+
+DSO (days) =
+VAR _m = MAX ( DimDate[Month Start] )
+RETURN
+    CALCULATE (
+        DIVIDE ( SUM ( FactWorkingCapital[AccountsReceivableINR] ), [Revenue] ) * 30,
+        DimDate[Month Start] = _m
+    )
+
+DIO (days) =
+VAR _m = MAX ( DimDate[Month Start] )
+RETURN
+    CALCULATE (
+        DIVIDE ( SUM ( FactWorkingCapital[InventoryINR] ), [COGS] ) * 30,
+        DimDate[Month Start] = _m
+    )
+
+DPO (days) =
+VAR _m = MAX ( DimDate[Month Start] )
+RETURN
+    CALCULATE (
+        DIVIDE ( SUM ( FactWorkingCapital[AccountsPayableINR] ), [COGS] ) * 30,
+        DimDate[Month Start] = _m
+    )
+
+Cash Conversion Cycle (days) = [DSO (days)] + [DIO (days)] - [DPO (days)]
+
+// ---------- Indian number formatting ----------
+// Format-string scaling (",") divides by 1,000 only, so Lakh / Crore need a label measure.
+// Use it for card callouts and data labels; reuse the pattern for other KPIs.
+INR Label =
+VAR _v = [Revenue]
+RETURN
+    SWITCH (
+        TRUE (),
+        ABS ( _v ) >= 1E7, "₹" & FORMAT ( _v / 1E7, "#,0.00" ) & " Cr",
+        ABS ( _v ) >= 1E5, "₹" & FORMAT ( _v / 1E5, "#,0.0" ) & " L",
+        "₹" & FORMAT ( _v, "#,0" )
+    )
